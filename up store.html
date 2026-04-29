@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jee Store</title>
+
+  <!-- =======================
+       STYLES / UI DESIGN
+  ======================== -->
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
+    body{background:linear-gradient(135deg,#f8fafc,#e2e8f0);color:#1e293b}
+    header{background:linear-gradient(90deg,#0f172a,#1e293b);color:#fff;padding:20px;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,.15)}
+    header h1{font-size:2rem;font-weight:700}
+    nav{margin-top:14px;display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+    nav button{padding:10px 16px;border:none;border-radius:999px;cursor:pointer;font-weight:600;background:#f8fafc;color:#0f172a}
+    section{padding:28px;max-width:1200px;margin:auto}
+    .hero{background:linear-gradient(135deg,#facc15,#f59e0b);text-align:center;padding:60px 30px;border-radius:24px;margin-top:24px}
+    .products{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:22px}
+    .card{background:#fff;padding:18px;border-radius:20px;box-shadow:0 10px 25px rgba(15,23,42,.08)}
+    .card img{width:100%;height:190px;object-fit:cover;border-radius:14px}
+    .price{color:#16a34a;font-weight:700;margin:12px 0}
+    button.primary{background:#0f172a;color:#fff}
+    button.danger{background:#dc2626;color:#fff}
+    button{padding:10px 14px;border:none;border-radius:10px;cursor:pointer}
+    .hidden{display:none}
+    .modal{position:fixed;inset:0;background:rgba(15,23,42,.65);display:flex;align-items:center;justify-content:center;padding:20px}
+    .modal-box{background:#fff;padding:26px;border-radius:22px;max-width:430px;width:100%}
+    .modal-box form{display:flex;flex-direction:column;gap:12px}
+    input{padding:12px;border:1px solid #cbd5e1;border-radius:12px}
+    .dashboard-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+    .order-item{background:#fff;padding:12px;border-radius:12px;margin-bottom:10px}
+    @media(max-width:768px){.dashboard-grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+
+  <!-- =======================
+       HEADER / NAVIGATION
+  ======================== -->
+  <header>
+    <h1>Jee Store</h1>
+    <nav>
+      <button onclick="showUserModal('login')">User Login</button>
+      <button onclick="showUserModal('register')">Register</button>
+      <button onclick="showAdminModal()">Admin Login</button>
+      <button onclick="logoutUser()">Logout</button>
+      <span id="welcomeUser" style="font-weight:bold;color:#facc15;margin-left:10px;"></span>
+    </nav>
+  </header>
+
+  <!-- =======================
+       HERO SECTION
+  ======================== -->
+  <section class="hero">
+    <h2>Upgrade to the Future with Jee Store</h2>
+    <p>لسنا الوحيدون ولكننا الافضل</p>
+  </section>
+
+  <!-- =======================
+       PRODUCT LIST SECTION
+  ======================== -->
+  <section>
+    <h2>Products</h2>
+    <div id="products" class="products"></div>
+  </section>
+
+  <!-- =======================
+       CUSTOMER ORDERS SECTION
+  ======================== -->
+  <section>
+    <h2>Your Orders</h2>
+    <div id="ordersList"></div>
+  </section>
+
+  <!-- ORDER CONFIRMATION MODAL -->
+  <div id="orderConfirmModal" class="hidden"></div>
+
+  <!-- =======================
+       ADMIN DASHBOARD
+  ======================== -->
+  <section id="adminDashboard" class="hidden">
+    <h2>Admin Dashboard</h2>
+    <div class="dashboard-grid">
+
+      <!-- Add Product Form -->
+      <div class="card">
+        <h3>Add Product</h3>
+        <form id="addProductForm">
+          <input id="pName" placeholder="Product Name" required>
+          <input id="pPrice" placeholder="Price" required>
+          <input id="pImage" placeholder="Image URL" required>
+          <button class="primary">Add Product</button>
+        </form>
+      </div>
+
+      <!-- Admin Order Viewer -->
+      <div class="card">
+        <h3>All Orders</h3>
+        <div id="adminOrders"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Modal Root (Login / Register / Admin Login Popups) -->
+  <div id="modalRoot"></div>
+
+<script>
+/* ==========================
+   APP CONFIG / DEFAULT ADMIN
+========================== */
+const ADMIN = { username:'gamal', password:'1111' };
+
+/* ==========================
+   LOCAL STORAGE DATA
+========================== */
+/* Default catalog from code + admin-added products from localStorage */
+let defaultProducts = [
+  {id:1,name:'iphone 16 pro max',price:'3000000 SDG',image:'apple-iphone-16-pro-max.png'},
+  {id:2,name:'iphone 14 pro max',price:'1500000 SDG',image:'iPhone-14-Pro-Max.jpg'},
+  {id:3,name:'iphone 16',price:'2000000 SDG',image:'iphone16_PNG5.png'},
+  {id:4,name:'iphone 15 pro max',price:'9500000 SDG',image:'OIP.webp'},
+  {id:5,name:'iphone 15',price:'920000 SDG',image:'OIP.jpeg'},
+  {id:6,name:'iphone 15 pro',price:'8000000 SDG',image:'OIP (1).jpeg'},
+  {id:7,name:'iphone 12 pro max',price:'1500000 SDG',image:'iPhone-12-Pro-Max-webp.webp'},
+  {id:8,name:'iphone 12 pro',price:'1500000 SDG',image:'6009806_sd.avif'},
+  {id:9,name:'Samsung S24 Ultra',price:'2000000 SDG',image:'OIP (1).webp'},
+  {id:10,name:'Samsung S23 Ultra',price:'1800000 SDG',image:'download.webp'},
+  {id:11,name:'Samsung S22 Ultra',price:'1600000 SDG',image:'download (1).webp'},
+  {id:12,name:'Samsung S21 Ultra',price:'1500000 SDG',image:'OIP (2).webp'},
+  {id:13,name:'Samsung S20 Ultra',price:'700000 SDG',image:'download (2).webp'},
+  {id:14,name:'Samsung S20 Plus',price:'600000 SDG',image:'OIP (3).webp'},
+  {id:15,name:'Samsung Note20 Ultra',price:'650000 SDG',image:'download (3).webp'},
+  {id:16,name:'Samsung Note10 Plus',price:'400000 SDG',image:'OIP (4).webp'}
+];
+
+let adminProducts = JSON.parse(localStorage.getItem('adminProducts')) || [];
+let products = [...defaultProducts, ...adminProducts];
+let users = JSON.parse(localStorage.getItem('users')) || [];
+let orders = JSON.parse(localStorage.getItem('orders')) || [];
+let currentUser = JSON.parse(localStorage.getItem('currentUser')) || null;
+
+/* ==========================
+   SAVE EVERYTHING TO BROWSER
+========================== */
+function saveAll(){
+  localStorage.setItem('adminProducts', JSON.stringify(adminProducts));
+  localStorage.setItem('users', JSON.stringify(users));
+  localStorage.setItem('orders', JSON.stringify(orders));
+  localStorage.setItem('currentUser', JSON.stringify(currentUser));
+}
+
+/* ==========================
+   DEFAULT PRODUCTS (FIRST RUN)
+========================== */
+/* Default products now always come from code automatically */
+
+/* ==========================
+   CHECK ADMIN STATUS
+========================== */
+function isAdmin(){
+  return currentUser && currentUser.isAdmin;
+}
+
+/* ==========================
+   RENDER PRODUCTS TO PAGE
+========================== */
+function renderProducts(){
+  const wrap = document.getElementById('products');
+  wrap.innerHTML = '';
+
+  products.forEach(product => {
+    wrap.innerHTML += `
+      <div class="card">
+        <img src="${product.image}" alt="${product.name}">
+        <h3>${product.name}</h3>
+        <p class="price">${product.price}</p>
+        <button class="primary" onclick="placeOrder(${product.id})">Order Now</button>
+
+        ${isAdmin() ? `
+          <button onclick="editPrice(${product.id})">Edit Price</button>
+          <button class="danger" onclick="deleteProduct(${product.id})">Delete</button>
+        ` : ''}
+      </div>
+    `;
+  });
+}
+
+/* ==========================
+   PLACE CUSTOMER ORDER
+========================== */
+function placeOrder(id){
+  if(!currentUser){
+    alert('Login first to place order');
+    return;
+  }
+
+  const product = products.find(p => p.id===id);
+
+  document.getElementById('orderConfirmModal').className = 'modal';
+  document.getElementById('orderConfirmModal').innerHTML = `
+    <div class='modal-box'>
+      <h3>Complete Your Order</h3>
+      <form onsubmit='confirmOrder(event, ${id})'>
+        <input id='orderQty' type='number' min='1' value='1' required>
+        <input id='shipAddress' placeholder='Shipping Address' required>
+        <input id='shipCity' placeholder='City' required>
+        <input id='shipPhone' placeholder='Phone Number' required>
+        <button class='primary'>Confirm Order</button>
+        <button type='button' onclick='closeOrderModal()'>Cancel</button>
+      </form>
+    </div>`;
+}
+
+/* ==========================
+   SHOW ORDERS
+========================== */
+function renderOrders(){
+  document.getElementById('ordersList').innerHTML =
+    orders.filter(order => currentUser && order.user===currentUser.email)
+    .map(order => `
+      <div class='order-item'>
+        <strong>${order.product}</strong> x${order.quantity}<br>
+        ${order.price}<br>
+        <small>${order.date}</small><br>
+        <span><strong>Status:</strong> ${order.status}</span>
+      </div>
+    `).join('') || 'No orders yet';
+
+  document.getElementById('adminOrders').innerHTML =
+    orders.map(order => `
+      <div class='order-item'>
+        <strong>${order.user}</strong><br>
+        ${order.product} x${order.quantity}<br>
+        ${order.price}<br>
+        ${order.address}, ${order.city}<br>
+        ${order.phone}<br>
+        <select onchange="updateOrderStatus(${order.id}, this.value)">
+          <option ${order.status==='Pending'?'selected':''}>Pending</option>
+          <option ${order.status==='Shipped'?'selected':''}>Shipped</option>
+          <option ${order.status==='Delivered'?'selected':''}>Delivered</option>
+        </select>
+      </div>
+    `).join('') || 'No orders';
+}
+
+/* ==========================
+   ADMIN: DELETE PRODUCT
+========================== */
+function confirmOrder(e, productId){
+  e.preventDefault();
+
+  const product = products.find(p => p.id===productId);
+  const qty = parseInt(orderQty.value);
+
+  orders.push({
+    id: Date.now(),
+    user: currentUser.email,
+    product: product.name,
+    quantity: qty,
+    price: product.price,
+    address: shipAddress.value,
+    city: shipCity.value,
+    phone: shipPhone.value,
+    status: 'Pending',
+    date: new Date().toLocaleString()
+  });
+
+  saveAll();
+  renderOrders();
+  closeOrderModal();
+
+  alert('Order placed successfully!');
+}
+
+function closeOrderModal(){
+  document.getElementById('orderConfirmModal').className = 'hidden';
+  document.getElementById('orderConfirmModal').innerHTML = '';
+}
+
+function updateOrderStatus(orderId, status){
+  const order = orders.find(o => o.id===orderId);
+  if(order){
+    order.status = status;
+    saveAll();
+    renderOrders();
+  }
+}
+
+function deleteProduct(id){
+  adminProducts = adminProducts.filter(product => product.id!==id);
+  products = [...defaultProducts, ...adminProducts];
+  products = [...defaultProducts, ...adminProducts];
+  saveAll();
+  renderProducts();
+}
+
+/* ==========================
+   ADMIN: CHANGE PRICE
+========================== */
+function editPrice(id){
+  const newPrice = prompt('Enter new price:');
+  if(!newPrice) return;
+
+  const product = products.find(p => p.id===id);
+  product.price = newPrice;
+
+  saveAll();
+  renderProducts();
+}
+
+/* ==========================
+   TOGGLE LOGIN / REGISTER PANEL
+========================== */
+function showUserModal(type){
+  document.getElementById('modalRoot').innerHTML = `
+    <div class='modal'>
+      <div class='modal-box'>
+        <h3>${type==='login' ? 'User Login' : 'Register'}</h3>
+        <form onsubmit="${type==='login' ? 'loginUser(event)' : 'registerUser(event)'}">
+          ${type==='register' ? '<input id="regName" placeholder="Full Name" required><input id="regPhone" placeholder="Phone" required>' : ''}
+          <input id='email' type='email' placeholder='Email' required>
+          <input id='password' type='password' placeholder='Password' required>
+          <button class='primary'>${type==='login' ? 'Login' : 'Register'}</button>
+          <button type='button' onclick='closeModal()'>Cancel</button>
+        </form>
+      </div>
+    </div>`;
+}
+
+/* ==========================
+   ADMIN LOGIN MODAL
+========================== */
+function showAdminModal(){
+  document.getElementById('modalRoot').innerHTML = `
+    <div class='modal'>
+      <div class='modal-box'>
+        <h3>Admin Login</h3>
+        <form onsubmit='loginAdmin(event)'>
+          <input id='adminUser' placeholder='Username' required>
+          <input id='adminPass' type='password' placeholder='Password' required>
+          <button class='primary'>Login</button>
+          <button type='button' onclick='closeModal()'>Cancel</button>
+        </form>
+      </div>
+    </div>`;
+}
+
+function closeModal(){
+  document.getElementById('modalRoot').innerHTML='';
+}
+
+/* ==========================
+   REGISTER CUSTOMER
+========================== */
+function registerUser(e){
+  e.preventDefault();
+
+  const user = {
+    name: regName.value,
+    phone: regPhone.value,
+    email: email.value,
+    password: password.value,
+    isAdmin: false
+  };
+
+  users.push(user);
+  currentUser = user;
+  saveAll();
+  renderOrders();
+  updateWelcomeUser();
+  closeModal();
+  alert('Registered successfully');
+}
+
+/* ==========================
+   CUSTOMER LOGIN
+========================== */
+function loginUser(e){
+  e.preventDefault();
+
+  const user = users.find(u => u.email===email.value && u.password===password.value);
+  if(!user) return alert('Invalid credentials');
+
+  currentUser = user;
+  saveAll();
+  renderOrders();
+  updateWelcomeUser();
+  closeModal();
+  alert('Logged in successfully');
+}
+
+/* ==========================
+   ADMIN LOGIN
+========================== */
+function loginAdmin(e){
+  e.preventDefault();
+
+  if(adminUser.value===ADMIN.username && adminPass.value===ADMIN.password){
+    currentUser = { isAdmin:true, email:'admin@jee.store' };
+    saveAll();
+    closeModal();
+    document.getElementById('adminDashboard').classList.remove('hidden');
+    renderProducts();
+    renderOrders();
+    alert('Admin logged in');
+  } else {
+    alert('Wrong admin credentials');
+  }
+}
+
+/* ==========================
+   LOGOUT USER / ADMIN
+========================== */
+function logoutUser(){
+  currentUser = null;
+  saveAll();
+  document.getElementById('adminDashboard').classList.add('hidden');
+  document.getElementById('welcomeUser').textContent = '';
+  renderProducts();
+  renderOrders();
+}
+
+/* ==========================
+   ADMIN ADD PRODUCT
+========================== */
+document.getElementById('addProductForm').addEventListener('submit', e => {
+  e.preventDefault();
+
+  adminProducts.push({
+    id: Date.now(),
+    name: pName.value,
+    price: pPrice.value,
+    image: pImage.value
+  });
+
+  saveAll();
+  renderProducts();
+  e.target.reset();
+});
+
+/* ==========================
+   UPDATE WELCOME USER TEXT
+========================== */
+function updateWelcomeUser(){
+  const welcome = document.getElementById('welcomeUser');
+
+  if(currentUser && !currentUser.isAdmin){
+    welcome.textContent = `Welcome, ${currentUser.name}`;
+  } else if(currentUser && currentUser.isAdmin){
+    welcome.textContent = 'Welcome, Admin';
+  } else {
+    welcome.textContent = '';
+  }
+}
+
+/* ==========================
+   INITIAL PAGE LOAD
+========================== */
+if(isAdmin()){
+  document.getElementById('adminDashboard').classList.remove('hidden');
+}
+
+renderProducts();
+renderOrders();
+updateWelcomeUser();
+</script>
+</body>
+</html>
