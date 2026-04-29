@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jee Store</title>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial}
+body{background:#f1f5f9}
+header{background:#0f172a;color:#fff;padding:20px;text-align:center}
+nav button{margin:5px;padding:10px;border:none;border-radius:8px;cursor:pointer}
+section{padding:20px;max-width:1200px;margin:auto}
+.products{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px}
+.card{background:#fff;padding:15px;border-radius:12px;box-shadow:0 4px 10px rgba(0,0,0,0.1)}
+.price{color:green;font-weight:bold}
+.hidden{display:none}
+input{padding:10px;margin:5px 0;width:100%;border-radius:8px;border:1px solid #ccc}
+button.primary{background:#0f172a;color:white}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>Jee Store</h1>
+<nav>
+<button onclick="showUserModal('login')">Login</button>
+<button onclick="showUserModal('register')">Register</button>
+<button onclick="showAdminModal()">Admin</button>
+<button onclick="logoutUser()">Logout</button>
+</nav>
+</header>
+
+<section>
+<input id="searchInput" placeholder="Search products..." oninput="handleSearch()">
+<div id="products" class="products"></div>
+</section>
+
+<section>
+<h2>Your Orders</h2>
+<div id="ordersList"></div>
+</section>
+
+<section id="adminDashboard" class="hidden">
+<h2>Admin Dashboard</h2>
+
+<form id="addProductForm">
+<input id="pName" placeholder="Product Name" required>
+<input id="pPrice" placeholder="Price (numbers only)" required>
+<input id="pImage" placeholder="Image URL" required>
+<button class="primary">Add Product</button>
+</form>
+
+</section>
+
+<div id="modalRoot"></div>
+<div id="orderConfirmModal"></div>
+
+<script>
+
+/* ========= DATA ========= */
+
+let products = JSON.parse(localStorage.getItem('products')) || [
+{
+id:1,
+name:'iPhone 15 Pro',
+price:250000,
+image:'https://images.unsplash.com/photo-1695048133142-1a20484d2569'
+},
+{
+id:2,
+name:'Samsung S24 Ultra',
+price:220000,
+image:'https://images.unsplash.com/photo-1700040190875-4f4b8bb3d0a3'
+},
+{
+id:3,
+name:'iPhone 14',
+price:180000,
+image:'https://images.unsplash.com/photo-1663499482523-1c44b0c8c4f6'
+}
+];
+
+let users = JSON.parse(localStorage.getItem('users')) || [];
+let orders = JSON.parse(localStorage.getItem('orders')) || [];
+let currentUser = JSON.parse(localStorage.getItem('currentUser')) || null;
+
+const ADMIN = {username:'gamal',password:'1111'};
+
+/* ========= SAVE ========= */
+
+function saveAll(){
+localStorage.setItem('products', JSON.stringify(products));
+localStorage.setItem('users', JSON.stringify(users));
+localStorage.setItem('orders', JSON.stringify(orders));
+localStorage.setItem('currentUser', JSON.stringify(currentUser));
+}
+
+/* ========= RENDER ========= */
+
+function renderProducts(list = products){
+const wrap = document.getElementById('products');
+wrap.innerHTML='';
+
+if(list.length===0){
+wrap.innerHTML='<p>No products found</p>';
+return;
+}
+
+list.forEach(p=>{
+wrap.innerHTML+=`
+<div class="card">
+<img src="${p.image}" style="width:100%;height:180px;object-fit:cover;border-radius:10px">
+<h3>${p.name}</h3>
+<p class="price">${p.price} SDG</p>
+<button onclick="placeOrder(${p.id})">Order</button>
+${isAdmin()?`<button onclick="deleteProduct(${p.id})">Delete</button>`:''}
+</div>`;
+});
+}
+
+/* ========= SEARCH ========= */
+
+function handleSearch(){
+const key = document.getElementById('searchInput').value.toLowerCase();
+const filtered = products.filter(p=>p.name.toLowerCase().includes(key));
+renderProducts(filtered);
+}
+
+/* ========= ORDER ========= */
+
+function placeOrder(id){
+if(!currentUser) return alert('Login first');
+
+orderConfirmModal.innerHTML=`
+<div class="card">
+<form onsubmit="confirmOrder(event,${id})">
+<input id="orderQty" type="number" value="1" min="1" required>
+<input id="shipPhone" placeholder="Phone" required>
+<input id="shipAddress" placeholder="Address" required>
+<input id="shipCity" placeholder="City" required>
+<button class="primary">Confirm</button>
+</form>
+</div>`;
+}
+
+function confirmOrder(e,id){
+e.preventDefault();
+
+const qty = parseInt(orderQty.value);
+const phone = shipPhone.value.trim();
+const address = shipAddress.value.trim();
+const city = shipCity.value.trim();
+
+if(isNaN(qty)||qty<1) return alert('Invalid quantity');
+if(!/^[0-9]{7,15}$/.test(phone)) return alert('Invalid phone');
+if(!address) return alert('Address required');
+if(!city) return alert('City required');
+
+const p = products.find(x=>x.id===id);
+
+orders.push({
+id:Date.now(),
+user:currentUser.email,
+product:p.name,
+quantity:qty,
+total:p.price * qty,
+status:'Pending'
+});
+
+saveAll();
+renderOrders();
+orderConfirmModal.innerHTML='';
+alert('Order placed successfully');
+}
+
+/* ========= ORDERS ========= */
+
+function renderOrders(){
+document.getElementById('ordersList').innerHTML =
+orders.filter(o=>currentUser && o.user===currentUser.email)
+.map(o=>`
+<div class="card">
+${o.product} x${o.quantity}<br>
+Total: ${o.total} SDG<br>
+Status: ${o.status}
+</div>`).join('') || 'No orders yet';
+}
+
+/* ========= ADMIN ========= */
+
+function deleteProduct(id){
+if(!confirm('Delete product?')) return;
+products = products.filter(p=>p.id!==id);
+saveAll();
+renderProducts();
+}
+
+document.getElementById('addProductForm').onsubmit = e=>{
+e.preventDefault();
+
+const name = pName.value.trim();
+const price = pPrice.value.trim();
+const image = pImage.value.trim();
+
+if(name.length<2) return alert('Invalid name');
+if(!/^\d+$/.test(price)) return alert('Price must be number');
+if(!/^https?:\/\//.test(image)) return alert('Invalid image URL');
+
+products.push({
+id:Date.now(),
+name,
+price:Number(price),
+image
+});
+
+saveAll();
+renderProducts();
+e.target.reset();
+};
+
+/* ========= AUTH ========= */
+
+function showUserModal(type){
+modalRoot.innerHTML=`
+<div class="card">
+<form onsubmit="${type==='login'?'loginUser':'registerUser'}(event)">
+<input id="email" placeholder="Email" required>
+<input id="password" type="password" placeholder="Password" required>
+<button class="primary">${type}</button>
+</form>
+</div>`;
+}
+
+function registerUser(e){
+e.preventDefault();
+
+const emailVal = email.value.trim();
+const pass = password.value.trim();
+
+if(!/^\S+@\S+\.\S+$/.test(emailVal)) return alert('Invalid email');
+if(pass.length<4) return alert('Password too short');
+if(users.find(u=>u.email===emailVal)) return alert('Email exists');
+
+const user={email:emailVal,password:pass};
+users.push(user);
+currentUser=user;
+
+saveAll();
+renderOrders();
+modalRoot.innerHTML='';
+}
+
+function loginUser(e){
+e.preventDefault();
+
+const emailVal = email.value.trim();
+const pass = password.value.trim();
+
+const user = users.find(u=>u.email===emailVal && u.password===pass);
+if(!user) return alert('Invalid credentials');
+
+currentUser=user;
+saveAll();
+renderOrders();
+modalRoot.innerHTML='';
+}
+
+function showAdminModal(){
+modalRoot.innerHTML=`
+<div class="card">
+<form onsubmit="loginAdmin(event)">
+<input id="adminUser" placeholder="Username">
+<input id="adminPass" type="password" placeholder="Password">
+<button class="primary">Login</button>
+</form>
+</div>`;
+}
+
+function loginAdmin(e){
+e.preventDefault();
+
+if(adminUser.value===ADMIN.username && adminPass.value===ADMIN.password){
+currentUser={isAdmin:true,email:'admin'};
+document.getElementById('adminDashboard').classList.remove('hidden');
+saveAll();
+renderProducts();
+renderOrders();
+}else{
+alert('Wrong admin credentials');
+}
+}
+
+function logoutUser(){
+currentUser=null;
+saveAll();
+document.getElementById('adminDashboard').classList.add('hidden');
+renderProducts();
+renderOrders();
+}
+
+/* ========= HELPERS ========= */
+
+function isAdmin(){
+return currentUser && currentUser.isAdmin;
+}
+
+/* ========= INIT ========= */
+
+if(isAdmin()){
+document.getElementById('adminDashboard').classList.remove('hidden');
+}
+
+renderProducts();
+renderOrders();
+
+</script>
+
+</body>
+</html>
